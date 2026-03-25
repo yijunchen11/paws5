@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PAWS-5™ 宠物行为元数据采集中心</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #08081a; --card: #0f0f28; --card2: #16163a;
+  --border: rgba(255,255,255,0.08); --accent: #00d4aa;
+  --text: #e8e8f4; --muted: #6868a0;
+  --p:#f59e0b; --a:#ec4899; --w:#8b5cf6; --s:#06b6d4; --c:#10b981;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Helvetica Neue',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.6;}
+.screen{display:none;min-height:100vh;}
+.screen.active{display:flex;flex-direction:column;}
+
+/* ── HEADER ── */
+.lab-header{background:linear-gradient(135deg,#0a0a20 0%,#120d30 100%);border-bottom:1px solid var(--border);padding:20px 24px 16px;text-align:center;}
+.lab-logo{font-size:11px;letter-spacing:4px;color:var(--accent);text-transform:uppercase;margin-bottom:6px;opacity:.8;}
+.lab-title{font-size:22px;font-weight:700;background:linear-gradient(90deg,#fff 0%,var(--accent) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.lab-subtitle{font-size:12px;color:var(--muted);margin-top:4px;letter-spacing:1px;}
+
+/* ── PROGRESS ── */
+.progress-bar-wrap{background:var(--card);border-bottom:1px solid var(--border);padding:12px 24px;position:sticky;top:0;z-index:100;}
+.progress-label{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-bottom:8px;}
+.progress-track{height:3px;background:rgba(255,255,255,.08);border-radius:2px;overflow:hidden;}
+.progress-fill{height:100%;border-radius:2px;transition:width .4s ease;}
+.dim-dots{display:flex;gap:6px;justify-content:center;margin-top:10px;}
+.dim-dot{width:28px;height:4px;border-radius:2px;background:rgba(255,255,255,.1);transition:background .3s;}
+
+/* ── CONTENT ── */
+.content{flex:1;padding:24px 20px 40px;max-width:600px;margin:0 auto;width:100%;}
+
+/* ── INVALID ── */
+#screen-invalid{justify-content:center;align-items:center;text-align:center;}
+.invalid-icon{font-size:64px;margin-bottom:20px;}
+.invalid-title{font-size:24px;font-weight:700;margin-bottom:12px;}
+.invalid-desc{color:var(--muted);font-size:14px;line-height:1.8;max-width:300px;margin:0 auto;}
+.invalid-code{display:inline-block;background:var(--card2);border:1px solid var(--border);padding:8px 16px;border-radius:8px;font-family:monospace;font-size:13px;margin-top:16px;color:var(--muted);}
+
+/* ── MODAL ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:1000;align-items:flex-end;justify-content:center;}
+.modal-overlay.open{display:flex;}
+.modal-sheet{background:var(--card);border-radius:20px 20px 0 0;width:100%;max-width:600px;max-height:88vh;display:flex;flex-direction:column;animation:slideUp .3s ease;}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal-handle{width:36px;height:4px;background:rgba(255,255,255,.2);border-radius:2px;margin:12px auto 0;}
+.modal-header{padding:16px 20px 12px;border-bottom:1px solid var(--border);}
+.modal-title{font-size:17px;font-weight:700;text-align:center;}
+.modal-body{flex:1;overflow-y:auto;padding:20px;-webkit-overflow-scrolling:touch;}
+.modal-section-title{font-size:13px;font-weight:700;color:var(--accent);letter-spacing:1px;margin-bottom:12px;}
+.modal-item{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;}
+.modal-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);margin-top:7px;flex-shrink:0;}
+.modal-dot.warn{background:#f59e0b;}
+.modal-item-text{font-size:13px;color:var(--muted);line-height:1.7;}
+.modal-item-text strong{color:var(--text);}
+.modal-divider{height:1px;background:var(--border);margin:18px 0;}
+.modal-consent-text{font-size:12px;color:var(--muted);line-height:1.8;margin-bottom:10px;}
+.modal-warn-box{background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.25);border-radius:10px;padding:12px 14px;font-size:12px;color:#f59e0b;line-height:1.7;margin-top:16px;}
+.modal-footer{padding:14px 20px 28px;border-top:1px solid var(--border);}
+
+/* ── INTRO ── */
+.intro-badge{display:inline-block;background:rgba(0,212,170,.1);border:1px solid rgba(0,212,170,.3);padding:5px 16px;border-radius:20px;font-size:11px;color:var(--accent);letter-spacing:2px;margin-bottom:16px;}
+.intro-main-title{font-size:28px;font-weight:800;line-height:1.3;margin-bottom:14px;background:linear-gradient(135deg,#fff 0%,var(--accent) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+.intro-desc{font-size:14px;color:var(--muted);line-height:1.8;margin-bottom:28px;}
+.intro-stats{display:flex;gap:10px;margin-bottom:28px;}
+.intro-stat{flex:1;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px 10px;text-align:center;}
+.intro-stat-num{font-size:24px;font-weight:800;color:var(--accent);}
+.intro-stat-label{font-size:11px;color:var(--muted);margin-top:3px;}
+.intro-features{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:24px;}
+.intro-feat-title{font-size:11px;color:var(--accent);letter-spacing:2px;margin-bottom:14px;}
+.intro-feat-item{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px;}
+.intro-feat-item:last-child{margin-bottom:0;}
+.intro-feat-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);margin-top:7px;flex-shrink:0;}
+.intro-feat-text{font-size:13px;color:var(--muted);line-height:1.6;}
+.dim-pills{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:28px;}
+.dim-pill{display:flex;align-items:center;gap:6px;padding:6px 12px;background:var(--card);border:1px solid var(--border);border-radius:20px;font-size:12px;color:var(--muted);}
+.dim-pill-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+
+/* ── INTAKE ── */
+.intake-badge{display:inline-block;background:rgba(0,212,170,.1);border:1px solid rgba(0,212,170,.3);padding:4px 14px;border-radius:20px;font-size:11px;color:var(--accent);letter-spacing:2px;margin-bottom:14px;}
+.form-group{margin-bottom:18px;}
+.form-label{display:block;font-size:12px;color:var(--accent);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;font-weight:600;}
+.form-label span{color:var(--muted);text-transform:none;letter-spacing:0;font-weight:400;}
+.form-input{width:100%;background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;color:var(--text);font-size:15px;outline:none;transition:border-color .2s;}
+.form-input:focus{border-color:rgba(0,212,170,.5);}
+.form-input::placeholder{color:var(--muted);}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.gender-group{display:flex;gap:8px;flex-wrap:wrap;}
+.gender-btn{flex:1;min-width:80px;padding:10px 8px;background:var(--card2);border:1px solid var(--border);border-radius:10px;color:var(--muted);font-size:13px;cursor:pointer;transition:all .2s;text-align:center;}
+.gender-btn.selected{border-color:var(--accent);color:var(--accent);background:rgba(0,212,170,.08);}
+.alert-bar{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.3);border-radius:10px;padding:10px 14px;font-size:13px;color:#f59e0b;margin-bottom:18px;}
+.timer-badge{display:flex;justify-content:center;align-items:center;gap:6px;background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:20px;padding:4px 12px;font-size:12px;color:var(--muted);width:fit-content;margin:0 auto 20px;}
+.timer-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+/* ── SURVEY ── */
+.dim-header{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:14px;margin-bottom:24px;border:1px solid var(--border);}
+.dim-icon{font-size:28px;}
+.dim-key{font-size:11px;letter-spacing:2px;opacity:.6;margin-bottom:2px;}
+.dim-name-cn{font-size:18px;font-weight:700;}
+.dim-name-en{font-size:11px;opacity:.5;margin-top:1px;}
+.question-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:14px;scroll-margin-top:90px;}
+.q-number{font-size:10px;color:var(--muted);letter-spacing:1px;margin-bottom:8px;}
+.q-text{font-size:15px;line-height:1.6;margin-bottom:16px;}
+.q-options{display:flex;flex-direction:column;gap:6px;}
+.q-option{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--card2);border-radius:8px;border:1px solid transparent;cursor:pointer;transition:all .15s;}
+.q-option:hover{border-color:var(--border);}
+.q-option.selected{border-color:currentColor;}
+.q-radio{width:16px;height:16px;border-radius:50%;border:2px solid var(--muted);flex-shrink:0;transition:all .15s;position:relative;}
+.q-option.selected .q-radio::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:7px;height:7px;border-radius:50%;background:currentColor;}
+.q-scale-num{font-size:11px;color:var(--muted);width:14px;flex-shrink:0;text-align:center;}
+.q-label{font-size:13px;flex:1;}
+.q-option:nth-child(1){color:#8888bb;}
+.q-option:nth-child(2){color:#aaaacc;}
+.q-option:nth-child(3){color:var(--text);}
+.q-option:nth-child(4){color:var(--accent);}
+.q-option:nth-child(5){color:#ffd700;}
+
+/* ── RESULTS ── */
+.result-hero{text-align:center;padding:8px 0 28px;}
+.result-name{font-size:26px;font-weight:800;margin-bottom:6px;}
+.result-tag{display:inline-block;background:rgba(0,212,170,.1);border:1px solid rgba(0,212,170,.3);padding:4px 14px;border-radius:20px;font-size:12px;color:var(--accent);letter-spacing:1px;margin-bottom:14px;}
+.result-breed{font-size:13px;color:var(--muted);}
+.chart-wrap{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:24px;}
+.chart-title{font-size:12px;color:var(--muted);letter-spacing:2px;text-align:center;margin-bottom:16px;}
+canvas{max-height:280px;}
+.dim-score-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px;margin-bottom:14px;}
+.dim-score-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;}
+.dim-score-left{display:flex;align-items:center;gap:10px;}
+.dim-score-icon{font-size:22px;}
+.dim-score-label{font-size:16px;font-weight:700;}
+.dim-score-sub{font-size:11px;color:var(--muted);margin-top:1px;}
+.dim-score-right{display:flex;align-items:center;gap:8px;}
+.dim-score-num{font-size:24px;font-weight:800;}
+.dim-score-badge{font-size:11px;padding:3px 10px;border-radius:12px;font-weight:600;white-space:nowrap;}
+.dim-score-track{height:5px;background:rgba(255,255,255,.08);border-radius:3px;overflow:hidden;margin:12px 0 16px;}
+.dim-score-fill{height:100%;border-radius:3px;transition:width 1s cubic-bezier(.4,0,.2,1);}
+.dim-main-desc{font-size:15px;font-weight:600;line-height:1.7;margin-bottom:16px;color:var(--text);}
+.dim-advice-box{border-radius:10px;padding:14px 16px;margin-bottom:14px;}
+.dim-advice-title{font-size:12px;font-weight:700;margin-bottom:10px;letter-spacing:.5px;}
+.dim-advice-list{list-style:none;display:flex;flex-direction:column;gap:10px;}
+.dim-advice-list li{display:flex;align-items:flex-start;gap:8px;font-size:13px;line-height:1.65;}
+.dim-advice-bullet{flex-shrink:0;margin-top:2px;}
+.dim-traits{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+.dim-trait{background:var(--card2);border:1px solid var(--border);padding:3px 10px;border-radius:12px;font-size:11px;color:var(--muted);}
+.report-box{background:linear-gradient(135deg,#0f0f28,#1a0a30);border:1px solid rgba(0,212,170,.2);border-radius:14px;padding:20px;margin-bottom:24px;}
+.report-box-title{font-size:11px;color:var(--accent);letter-spacing:2px;margin-bottom:14px;}
+.report-text{font-size:14px;line-height:1.9;color:rgba(232,232,244,.85);}
+.report-text strong{color:var(--text);}
+.review-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:16px 18px;margin-bottom:20px;}
+.review-header{display:flex;justify-content:space-between;align-items:center;cursor:pointer;}
+.review-title{font-size:15px;font-weight:700;}
+.review-count{font-size:13px;color:var(--muted);}
+.review-toggle{font-size:13px;color:var(--accent);}
+.review-content{display:none;margin-top:14px;border-top:1px solid var(--border);padding-top:14px;}
+.review-dim-section{margin-bottom:14px;}
+.review-dim-label{font-size:11px;color:var(--accent);letter-spacing:1px;margin-bottom:8px;}
+.review-q{font-size:12px;color:var(--muted);line-height:1.6;display:flex;gap:8px;margin-bottom:6px;}
+.review-q-num{flex-shrink:0;}
+.review-q-ans{color:var(--text);}
+
+/* ── BUTTONS ── */
+.btn-group{display:flex;gap:10px;padding:0 20px 24px;max-width:600px;margin:0 auto;width:100%;}
+.btn{flex:1;padding:14px;border-radius:12px;border:none;font-size:15px;font-weight:600;cursor:pointer;transition:all .2s;}
+.btn-primary{background:var(--accent);color:#08081a;}
+.btn-primary:hover{opacity:.9;}
+.btn-primary:disabled{opacity:.4;cursor:not-allowed;}
+.btn-secondary{background:var(--card2);color:var(--muted);border:1px solid var(--border);flex:0 0 48px;font-size:18px;padding:14px 0;}
+.btn-secondary:hover{color:var(--text);}
+.btn-copy{background:var(--card);color:var(--accent);border:1px solid rgba(0,212,170,.3);width:100%;display:flex;align-items:center;justify-content:center;gap:8px;}
+.btn-full{flex:none;width:100%;}
+.footer-note{text-align:center;font-size:11px;color:var(--muted);padding:0 20px 32px;opacity:.5;}
+
+/* ── AGE PICKER ── */
+.age-display{cursor:pointer;user-select:none;}
+.age-picker-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:2000;align-items:flex-end;justify-content:center;}
+.age-picker-overlay.open{display:flex;}
+.age-picker-sheet{background:var(--card);border-radius:20px 20px 0 0;width:100%;max-width:600px;padding-bottom:28px;animation:slideUp .3s ease;}
+.age-picker-handle{width:36px;height:4px;background:rgba(255,255,255,.2);border-radius:2px;margin:12px auto;}
+.age-picker-title{text-align:center;font-size:17px;font-weight:700;padding:4px 0 16px;color:var(--text);}
+.age-picker-body{position:relative;display:flex;justify-content:center;align-items:center;gap:0;height:132px;overflow:hidden;}
+.age-picker-col{width:80px;height:132px;overflow-y:scroll;scroll-snap-type:y mandatory;-webkit-overflow-scrolling:touch;scrollbar-width:none;}
+.age-picker-col::-webkit-scrollbar{display:none;}
+.age-picker-item{height:44px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;font-size:22px;color:var(--text);font-weight:500;}
+.age-picker-item.pad{color:transparent;}
+.age-picker-unit{font-size:15px;color:var(--muted);width:24px;text-align:center;position:relative;z-index:3;}
+.age-picker-highlight{position:absolute;left:0;right:0;top:44px;height:44px;border-top:1px solid rgba(255,255,255,.15);border-bottom:1px solid rgba(255,255,255,.15);pointer-events:none;z-index:1;}
+.age-picker-fade-top{position:absolute;left:0;right:0;top:0;height:44px;background:linear-gradient(to bottom,var(--card) 30%,transparent);pointer-events:none;z-index:2;}
+.age-picker-fade-bot{position:absolute;left:0;right:0;bottom:0;height:44px;background:linear-gradient(to top,var(--card) 30%,transparent);pointer-events:none;z-index:2;}
+.age-picker-footer{padding:16px 20px 0;}
+
+/* ── TITLE CARD ── */
+.title-card{background:linear-gradient(135deg,#1a0a30 0%,#0a1030 100%);border:1px solid rgba(0,212,170,.25);border-radius:16px;padding:28px 20px 22px;margin-bottom:24px;text-align:center;}
+.title-label{font-size:10px;color:var(--accent);letter-spacing:3px;text-transform:uppercase;margin-bottom:14px;opacity:.8;}
+.title-crown{font-size:40px;margin-bottom:10px;line-height:1;}
+.title-name{font-size:30px;font-weight:800;background:linear-gradient(135deg,#fff 0%,var(--accent) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:8px;line-height:1.2;}
+.title-sub{font-size:13px;color:var(--muted);line-height:1.7;max-width:260px;margin:0 auto;}
+</style>
+</head>
+<body>
+
+<!-- ════════ MODAL: 年龄选择器 ════════ -->
+<div class="age-picker-overlay" id="modal-age">
+  <div class="age-picker-sheet">
+    <div class="age-picker-handle"></div>
+    <div class="age-picker-title">选择宝贝年龄</div>
+    <div class="age-picker-body">
+      <div class="age-picker-highlight"></div>
+      <div class="age-picker-fade-top"></div>
+      <div class="age-picker-fade-bot"></div>
+      <div class="age-picker-col" id="picker-years"></div>
+      <div class="age-picker-unit">岁</div>
+      <div class="age-picker-col" id="picker-months"></div>
+      <div class="age-picker-unit">月</div>
+    </div>
+    <div class="age-picker-footer">
+      <button class="btn btn-primary btn-full" onclick="confirmAge()" style="border-radius:12px;padding:14px;">确认</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ MODAL: 须知 + 知情同意 ════════ -->
+<div class="modal-overlay" id="modal-notice">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <div class="modal-title">测评须知 · 知情同意</div>
+    </div>
+    <div class="modal-body">
+      <div class="modal-section-title">📋 作答注意事项</div>
+      <div class="modal-item"><div class="modal-dot"></div><div class="modal-item-text">请在<strong>安静、不被打扰</strong>的环境中进行，确保你能专注回忆宠物的行为表现。</div></div>
+      <div class="modal-item"><div class="modal-dot"></div><div class="modal-item-text">请根据宠物<strong>近 30 天的实际行为</strong>如实作答，而非你的主观期望或理想状态。</div></div>
+      <div class="modal-item"><div class="modal-dot"></div><div class="modal-item-text">请结合宠物的<strong>年龄、品种特性和健康状况</strong>综合作答，幼年期行为参考标准与成年期有所不同。</div></div>
+      <div class="modal-item"><div class="modal-dot warn"></div><div class="modal-item-text"><strong>建议完成后及时截图保存</strong>报告。在无痕/隐私模式下，报告将无法保留。</div></div>
+
+      <div class="modal-divider"></div>
+
+      <div class="modal-section-title">📄 知情同意声明</div>
+      <p class="modal-consent-text">本测评旨在提供关于宠物行为与性格特质的参考性分析，帮助你更全面地了解宠物。<strong>测评结果不能替代专业兽医的诊断</strong>，亦不构成医疗建议。</p>
+      <p class="modal-consent-text">如你的宠物出现任何健康问题或异常行为，请及时咨询专业兽医或动物行为专家。</p>
+      <p class="modal-consent-text">所有数据<strong>仅存储于本地浏览器</strong>，不上传至任何服务器，不收集任何个人信息。</p>
+
+      <div class="modal-warn-box">
+        ⚠️ 点击「知道了」即表示你已了解本测评的性质与局限性，并自愿参与本次测评。
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary btn-full" onclick="closeModalAndProceed()" style="border-radius:12px;padding:14px;">知道了，开始填写信息 →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════ SCREEN: INVALID ════════ -->
+<div id="screen-invalid" class="screen">
+  <div class="content" style="display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:100vh;">
+    <div id="invalid-icon" class="invalid-icon">⏱️</div>
+    <div id="invalid-title" class="invalid-title">链接已过期</div>
+    <div id="invalid-desc" class="invalid-desc">此 PAWS-5 测试链接的 24 小时有效期已过。<br>请联系原购买渠道重新获取有效链接。</div>
+    <div class="invalid-code">ERROR: TOKEN_EXPIRED</div>
+  </div>
+</div>
+
+<!-- ════════ SCREEN: INTRO ════════ -->
+<div id="screen-intro" class="screen">
+  <div class="lab-header">
+    <div class="lab-logo">PAWS-5™ LABORATORY</div>
+    <div class="lab-title">宠物行为元数据采集中心</div>
+    <div class="lab-subtitle">PET BEHAVIORAL BENCHMARK SYSTEM v2.0</div>
+  </div>
+  <div class="content">
+    <div style="text-align:center;padding:10px 0 28px;">
+      <div class="intro-badge">PAWS-5™ · 性格基准测评</div>
+      <div class="intro-main-title">读懂你家<br>宝贝的性格密码</div>
+      <div class="intro-desc">基于动物行为心理学研究，系统考察你的宠物在五大核心维度上的行为特征，为你生成一份专属的性格基准报告，帮助你更深入地理解它、更科学地陪伴它。</div>
+    </div>
+
+    <div class="intro-stats">
+      <div class="intro-stat"><div class="intro-stat-num">50</div><div class="intro-stat-label">道观察题</div></div>
+      <div class="intro-stat"><div class="intro-stat-num">5</div><div class="intro-stat-label">大核心维度</div></div>
+      <div class="intro-stat"><div class="intro-stat-num">8-12</div><div class="intro-stat-label">分钟完成</div></div>
+    </div>
+
+    <div class="intro-features">
+      <div class="intro-feat-title">测评特点</div>
+      <div class="intro-feat-item"><div class="intro-feat-dot"></div><div class="intro-feat-text">采用专业的宠物行为评估框架，题目设计基于动物行为心理学与国际广泛应用的性格评估工具。</div></div>
+      <div class="intro-feat-item"><div class="intro-feat-dot"></div><div class="intro-feat-text">从五大维度系统分析宠物的行为模式与性格特质，每个维度提供深度解读。</div></div>
+      <div class="intro-feat-item"><div class="intro-feat-dot"></div><div class="intro-feat-text">每个维度提供专属的「给主人的建议」，帮助你在日常相处与训练中有的放矢。</div></div>
+      <div class="intro-feat-item"><div class="intro-feat-dot"></div><div class="intro-feat-text">所有测评数据仅在本地处理，不上传服务器，请放心作答。</div></div>
+    </div>
+
+    <div style="margin-bottom:16px;">
+      <div class="intro-feat-title" style="font-size:11px;color:var(--accent);letter-spacing:2px;margin-bottom:12px;">五大测评维度</div>
+      <div class="dim-pills">
+        <div class="dim-pill"><div class="dim-pill-dot" style="background:#f59e0b"></div>P · 活跃与社交度</div>
+        <div class="dim-pill"><div class="dim-pill-dot" style="background:#ec4899"></div>A · 亲和与情感度</div>
+        <div class="dim-pill"><div class="dim-pill-dot" style="background:#8b5cf6"></div>W · 警惕与压力感</div>
+        <div class="dim-pill"><div class="dim-pill-dot" style="background:#06b6d4"></div>S · 感知与敏锐度</div>
+        <div class="dim-pill"><div class="dim-pill-dot" style="background:#10b981"></div>5 · 自控与稳定性</div>
+      </div>
+    </div>
+  </div>
+  <div class="btn-group">
+    <button class="btn btn-primary btn-full" onclick="openNoticeModal()">开始测评</button>
+  </div>
+</div>
+
+<!-- ════════ SCREEN: INTAKE ════════ -->
+<div id="screen-intake" class="screen">
+  <div class="lab-header">
+    <div class="lab-logo">PAWS-5™ LABORATORY</div>
+    <div class="lab-title">宠物基础信息采集</div>
+    <div class="lab-subtitle">INTAKE · BASELINE DATA COLLECTION</div>
+  </div>
+  <div class="content">
+    <div style="text-align:center;padding:8px 0 24px;">
+      <div class="intake-badge">STEP 0/5 · 采样初始化</div>
+      <div style="font-size:20px;font-weight:700;margin-bottom:8px;">填写宝贝的基本档案</div>
+      <div style="color:var(--muted);font-size:13px;">这些信息将作为性格建模的底层变量，用于报告中的个性化分析与调用。</div>
+    </div>
+    <div class="timer-badge">
+      <div class="timer-dot"></div>
+      <span>链接有效期剩余：<strong id="countdown-intake">--:--:--</strong></span>
+    </div>
+    <div class="form-group">
+      <label class="form-label">宝贝昵称 <span>（用于报告全局调用）</span></label>
+      <input id="pet-name" class="form-input" type="text" placeholder="例如：可乐、芋圆、豆腐...">
+    </div>
+    <div class="form-group">
+      <label class="form-label">品种</label>
+      <input id="pet-breed" class="form-input" type="text" placeholder="例如：比熊、柯基">
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">年龄 <span>（点击选择）</span></label>
+        <div id="age-display" class="form-input age-display" onclick="openAgePicker()" style="color:var(--muted);">点击选择</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">性别</label>
+        <div class="gender-group">
+          <div class="gender-btn" data-val="弟弟" onclick="selectGender(this)">♂ 弟弟</div>
+          <div class="gender-btn" data-val="妹妹" onclick="selectGender(this)">♀ 妹妹</div>
+        </div>
+      </div>
+    </div>
+    <div class="alert-bar">⚡ 共 50 道行为观察题，约需 8-12 分钟。请基于近 30 天的真实行为作答，每道题都会影响报告准确性。</div>
+  </div>
+  <div class="btn-group">
+    <button class="btn btn-primary" id="btn-start" onclick="startSurvey()" disabled>开始测评 →</button>
+  </div>
+</div>
+
+<!-- ════════ SCREEN: SURVEY ════════ -->
+<div id="screen-survey" class="screen">
+  <div class="lab-header">
+    <div class="lab-logo">PAWS-5™ LABORATORY</div>
+    <div class="lab-title" id="survey-dim-title">维度测评</div>
+    <div class="lab-subtitle" id="survey-dim-subtitle"></div>
+  </div>
+  <div class="progress-bar-wrap" id="progress-wrap">
+    <div class="progress-label">
+      <span id="progress-label-left">第 1 / 5 维度</span>
+      <span id="progress-label-right">0 / 10 题已完成</span>
+    </div>
+    <div class="progress-track"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+    <div class="dim-dots" id="dim-dots"></div>
+  </div>
+  <div class="content" id="survey-content"></div>
+  <div class="btn-group">
+    <button class="btn btn-secondary" id="btn-back" onclick="navigateDim(-1)">←</button>
+    <button class="btn btn-primary" id="btn-next" onclick="navigateDim(1)" disabled>下一维度 →</button>
+  </div>
+</div>
+
+<!-- ════════ SCREEN: RESULTS ════════ -->
+<div id="screen-results" class="screen">
+  <div class="lab-header">
+    <div class="lab-logo">PAWS-5™ REPORT</div>
+    <div class="lab-title">性格基准报告</div>
+    <div class="lab-subtitle">BEHAVIORAL BENCHMARK ANALYSIS</div>
+  </div>
+  <div class="content" id="results-content"></div>
+  <div class="btn-group" style="flex-direction:column;gap:10px;">
+    <button class="btn btn-copy btn-full" onclick="copyReport()">📋 复制报告文字</button>
+    <button class="btn btn-secondary btn-full" style="flex:1;font-size:15px;padding:14px;" onclick="location.reload()">重新测评</button>
+  </div>
+  <div class="footer-note">PAWS-5™ · 宠物行为基准实验室<br>报告仅供参考，不构成医疗建议。如宠物出现异常行为请咨询专业兽医。</div>
+</div>
+
+<script>
+const SECRET = 'PAWS5_SECRET_2024';
+
+// ── TOKEN ──
+function djb2Hash(str){let h=5381;for(let i=0;i<str.length;i++)h=Math.imul(31,h)+str.charCodeAt(i)|0;return Math.abs(h).toString(36);}
+function validateToken(token){
+  try{
+    const d=atob(decodeURIComponent(token)),p=d.split('|');
+    if(p.length!==3)return{valid:false,reason:'format'};
+    const[orderId,expiry,hash]=p;
+    if(djb2Hash(orderId+expiry+SECRET)!==hash)return{valid:false,reason:'tampered'};
+    if(Date.now()>parseInt(expiry))return{valid:false,reason:'expired'};
+    return{valid:true,orderId,expiryMs:parseInt(expiry)};
+  }catch{return{valid:false,reason:'invalid'};}
+}
+
+// ── DATA ──
+const DIMS=[
+  {key:'P',name:'Playfulness',nameCN:'活跃与社交度',color:'#f59e0b',icon:'⚡',desc:'衡量宝贝的能量输出与社交欲望',questions:[
+    {t:'听到"出去玩/罐罐"等关键词，它的兴奋程度？',s:['毫无波澜','稍有反应','有点兴奋','明显兴奋','狂喜翻滚']},
+    {t:'家里来陌生客人时，它是主动迎接还是原地观察？',s:['立刻躲藏','原地张望','保持距离','慢慢靠近','第一个冲上去']},
+    {t:'在宠物公园，它倾向于加入群体还是独自探索？',s:['完全独处','偶尔接触','两者均衡','喜欢群体','群体中的"社牛"']},
+    {t:'每天主动叼着玩具找你互动的频率？',s:['从不','偶尔一次','每天1-2次','每天3-5次','随时随地']},
+    {t:'玩耍时是否容易出现"疯跑（Zoomies）"行为？',s:['从不','极少','有时','经常','一玩就Zoom']},
+    {t:'它每日实际睡眠时间与品种平均相比？',s:['远超平均','略多于平均','符合平均','略少于平均','远低于平均'],r:true},
+    {t:'面对新奇的电子玩具（如自动激光），持续专注时间？',s:['<1分钟','1-5分钟','5-15分钟','15-30分钟','>30分钟']},
+    {t:'是否通过肢体动作（抓门、蹭腿）主动要求关注？',s:['从不','偶尔','有时','经常','每隔片刻就来']},
+    {t:'换了新环境（住酒店/搬家），恢复活力所需时间？',s:['>3天','1-3天','半天到1天','几小时','<1小时'],r:true},
+    {t:'它更倾向于哪种游戏？',s:['只喜欢安静型','偏好安静型','两者均可','偏好体力型','只喜欢体力竞技型']},
+  ]},
+  {key:'A',name:'Amiability',nameCN:'亲和与情感度',color:'#ec4899',icon:'💗',desc:'衡量宝贝的依恋深度与情感表达',questions:[
+    {t:'当你坐下时，它是否倾向于贴着你或跳到你身上？',s:['从不靠近','偶尔靠近','有时靠近','经常靠近','立刻跳上来']},
+    {t:'它对被抱起、剪指甲等身体束缚的抗拒程度？',s:['激烈挣扎','明显抗拒','有些不安','基本配合','完全接受'],r:true},
+    {t:'你回到家时，它欢迎你的仪式感程度？',s:['无动于衷','稍微抬头','起身迎接','摇尾跑来','全家警报级迎接']},
+    {t:'它是否会通过眼神交流（盯着你看）来表达情感？',s:['从不','偶尔','有时','经常','眼神从不离开你']},
+    {t:'睡觉时，它选择的位置离你多近？',s:['另一个房间','同室不同区','同一区域','紧贴旁边','必须身体接触']},
+    {t:'当你表现出伤心或哭泣时，它是否有安慰行为？',s:['无反应','望向你','靠近你','轻蹭或舔你','立刻扑上来陪伴']},
+    {t:'允许陌生人抚摸其身体敏感部位（肚子、爪子）的程度？',s:['绝不允许','极度警惕','勉强接受','比较放松','主动翻肚子']},
+    {t:'它是否表现出明显的"醋意"（你摸别的宠物时）？',s:['完全没有','轻微反应','会走过来','明显争宠','立刻插入中间']},
+    {t:'是否有"踩奶"或"舔人"等幼态持续行为？',s:['从不','很少','偶尔','经常','这是日常']},
+    {t:'面对家里其他小动物，它的包容程度？',s:['极度排斥','保持距离','互不干扰','和平相处','主动亲近']},
+  ]},
+  {key:'W',name:'Wariness',nameCN:'警惕与压力感',color:'#8b5cf6',icon:'🔮',desc:'衡量宝贝的应激阈值与情绪稳定性',questions:[
+    {t:'听到巨大突发声响（如吸尘器、雷声）的反应？',s:['完全无视','稍微注意','有些不安','明显惊吓','极度恐惧躲藏']},
+    {t:'面对不熟悉的物体（如地上的大纸箱），是否会绕道？',s:['直接踩上去','会靠近探索','谨慎观察','会绕开','远远回避']},
+    {t:'到达宠物医院诊室后的生理应激反应程度？',s:['完全放松','轻微紧张','有些不安','明显应激','极度恐惧/颤抖']},
+    {t:'独处在家超过4小时，是否出现破坏或嚎叫行为？',s:['从不','极少','偶尔','经常','必然发生']},
+    {t:'它的饮食挑剔程度？',s:['给什么吃什么','略有偏好','中等挑剔','比较挑剔','极度挑剔']},
+    {t:'环境光线突变（如晚上开强光）是否令它不安？',s:['无反应','轻微眨眼','稍有警觉','明显不适','立刻躲避']},
+    {t:'遇到攻击性较强的同类时，它的退缩速度？',s:['不退缩/反击','缓慢后退','保持距离','快速回避','立刻逃跑']},
+    {t:'它属于"记仇"类型吗（被训诫后长时间不理人）？',s:['从不记仇','很快恢复','恢复需半天','恢复需一天','可记仇数日']},
+    {t:'是否有反复舔毛、转圈等强迫性解压行为？',s:['从不','极少','偶尔','比较频繁','非常频繁']},
+    {t:'对主人离家前"预警动作"（换鞋、拿钥匙）的敏感程度？',s:['完全察觉不到','偶尔察觉','通常能察觉','几乎总是察觉','甚至你起身前就知道']},
+  ]},
+  {key:'S',name:'Sensitiveness',nameCN:'感知与敏锐度',color:'#06b6d4',icon:'🔬',desc:'衡量宝贝的好奇心与智力潜能',questions:[
+    {t:'发现家里家具位置变动后的反应速度？',s:['完全不注意','几天后发现','当天发现','很快注意到','几乎立刻察觉']},
+    {t:'对电视里的动物声音或画面的关注度？',s:['完全忽视','偶尔抬头','有时驻足','经常注视','对着屏幕互动']},
+    {t:'学习一个新指令（如"击掌"）所需的重复次数？',s:['>50次','20-50次','10-20次','5-10次','<5次']},
+    {t:'是否能察觉到你出门前的微小情绪变化？',s:['感知不到','偶尔察觉','有时察觉','经常察觉','总是第一个知道']},
+    {t:'它对不同质地/口味食物的偏好是否分明？',s:['完全不在意','有轻微偏好','有中等偏好','偏好很明显','极其挑剔口味']},
+    {t:'是否会观察并模仿人类行为（如试图开门、按开关）？',s:['从不','偶尔尝试','有时尝试','经常尝试','已学会某些行为']},
+    {t:'户外散步时，是被气味带着走，还是会全面观察周围？',s:['100%跟着气味','主要跟气味','均衡观察','主要观察环境','360°全方位感知']},
+    {t:'面对复杂的益智玩具，它的解题策略？',s:['完全无兴趣','乱碰乱踩','随机尝试','有些系统性','明显逻辑推理']},
+    {t:'听到自己名字或特定词组时的反应准确度？',s:['几乎不反应','偶尔反应','约半数时候','大多数时候','几乎100%准确']},
+    {t:'它对家里"禁区"的试探频率和理解力？',s:['从不越界','很少尝试','偶尔测试','经常试探','规则对它不存在'],r:true},
+  ]},
+  {key:'5',name:'Self-Control',nameCN:'自控与稳定性',color:'#10b981',icon:'🎯',desc:'衡量宝贝的冲动控制与规则意识',questions:[
+    {t:'面对眼前的零食，没有指令的情况下能忍住多久？',s:['立刻抢走','<10秒','10-30秒','30秒-1分钟','>1分钟']},
+    {t:'在极度兴奋状态下，能否通过简短指令立刻停下来？',s:['完全停不下来','很难停下','需要多次指令','通常能停下','一个指令立刻冷静']},
+    {t:'散步时遇到松鼠/飞鸟，牵引绳那端的爆发力？',s:['完全不在意','稍微想追','有冲动但可控','猛烈拉扯','瞬间暴冲'],r:true},
+    {t:'它的作息是否高度规律（几点起、几点进食）？',s:['完全没规律','略有规律','基本规律','相当规律','精准如钟表']},
+    {t:'吃饭时的进食速度？',s:['一口一口品尝','比较慢','适中','比较快','吸尘器模式'],r:true},
+    {t:'在公共场合（如宠物友好餐厅）能安静趴着的时长？',s:['<5分钟','5-15分钟','15-30分钟','30-60分钟','>1小时']},
+    {t:'玩耍时是否容易被旁边一只苍蝇带走注意力？',s:['专注力极强','偶尔分心','有时分心','比较容易分心','注意力极散'],r:true},
+    {t:'对"不准/No"这个指令的长期执行力？',s:['没有效果','暂时有效','约半数时候遵守','大多数时候遵守','完全遵守']},
+    {t:'是否有强烈的地盘意识（过度标记行为）？',s:['从不标记','偶尔','适度','比较频繁','随处标记'],r:true},
+    {t:'它的情绪起伏是否平稳？',s:['极不稳定','起伏较大','中等波动','比较平稳','非常平稳']},
+  ]},
+];
+
+const ARCHETYPES={
+  P:{
+    low:{name:'静态守望者',level:'低活跃',badge:'安静型',desc:'{name}是天生的静修派，能量消耗极为克制。它不是"无聊"，而是以自己独特的方式深度感受周围的世界——一缕光线、一阵微风、你翻动书页的声音，都能引发它内心细腻的涟漪。安静从不等于无趣，{name}往往情绪极为稳定，不轻易被外界打扰，是理想的居家心灵陪伴。与{name}相处，你会逐渐学会慢下来，用更安静的方式理解另一个生命的自在。',traits:['安静优雅','不爱折腾','独处能力强','情绪稳定'],advice:['为{name}提供低刺激的感官玩具（如嗅闻垫、漏食球），以安静方式满足它的探索欲，无需强迫高强度互动。固定的短时互动时段（每天两次10分钟）比随机拉它玩耍效果更好，也让{name}对互动充满期待感。','尊重{name}的能量节律，不必为它的"不爱动"感到担心。观察它是否有其他满足感的表达方式（如长时间凝视、安静地跟随），这些都是{name}在用自己的语言说爱。']},
+    mid:{name:'均衡探索者',level:'均衡型',badge:'平衡型',desc:'{name}拥有完美的能量调节器——可以陪你疯玩一小时，也能乖乖趴在你脚边看你工作。这是最"好养"的活跃度类型，无论你是宅家派还是周末运动达人，{name}都能与你完美契合。它深谙"该动则动、该静则静"的生活哲学，对主人的情绪与节奏有一种天然的感知力，是真正意义上懂你的玩伴。',traits:['张弛有度','适应力强','可玩可静','互动质量高'],advice:['最适合多样化的玩耍形式——本周试试益智玩具，下周换成户外追逐，保持新鲜感能让{name}的参与度持续高涨。建议每隔两周引入一种新玩法，避免单一重复带来的厌倦感。','{name}非常适合作为运动搭档或居家伴侣。你状态好时一起疯玩，你需要安静时它也能自得其乐，珍惜这份难得的默契。']},
+    high:{name:'超频活跃体',level:'高活跃',badge:'超能量',desc:'{name}简直是行走的能量炸弹！每天的使命就是把所有能量全部消耗完毕。它对世界充满了无尽的热情，每一次户外出行对{name}来说都是一场盛大的冒险，每一个新面孔都是潜在的好朋友。{name}需要大量的身体与精神刺激，但作为回报，你将拥有全世界最忠实、最充满活力的运动搭档，和{name}在一起，生活永远不会无聊。',traits:['精力充沛','社交达人','Zoomies常客','需要大量活动'],advice:['每天至少保证1-2小时的高强度活动。建议为{name}引入结构化训练（如飞盘、敏捷赛、服从训练）来消耗多余能量，避免因无聊产生破坏行为或过度吠叫。能量有了出口，{name}反而会更听话。','定期给{name}社交机会！宠物公园、玩伴聚会对它来说不只是娱乐，而是心理健康的必需品。如条件有限，每周至少安排2-3次与同类的互动。']},
+  },
+  A:{
+    low:{name:'独立主义者',level:'低依恋',badge:'独立型',desc:'{name}自成一格，不依附于任何人，但这绝不意味着它不爱你。{name}爱你的方式，是选择在同一屋檐下各自安好——你在忙，它在旁边安静地看着，用沉默守护着你。这类宠物非常适合忙碌、需要个人空间的主人，{name}给予你的，是不打扰、不索取的自由式陪伴，而你偶尔转过头来的对视，对{name}来说已是莫大的满足。',traits:['高度独立','不过分黏人','自我满足感强','适合忙碌主人'],advice:['尊重{name}的独立边界，不强迫互动。用「在同一空间但不接触」的方式陪伴，让{name}逐渐自主靠近。主动靠近是它表达信任的最高勋章，当{name}来找你时，请认真回应。','独立型宠物对主人离家的适应力通常较强，但仍需保证每日固定的高质量互动时段（哪怕只有10-15分钟的专注玩耍），避免{name}因长期缺乏互动而产生关系疏离感。']},
+    mid:{name:'有度亲密派',level:'均衡型',badge:'平衡型',desc:'{name}是情感智商极高的宠物——既有属于自己的独立空间，又懂得何时靠近、何时表达爱意。与{name}相处，你会感受到一种恰到好处的舒适感：它知道你需要空间时不打扰，知道你需要陪伴时第一个出现。这是极为罕见的情感平衡能力，说明{name}已经深深读懂了你，也读懂了这段关系的边界与温度。',traits:['情感智商高','懂得分寸','适时亲密','关系平衡'],advice:['{name}懂得边界，你也要懂。在它主动来找你时给予热情回应，在{name}选择独处时不打扰，这种互相尊重是你们关系长期健康的核心，也会让{name}越来越信任你。','可以尝试增加一些「仪式感」互动：固定时间的梳毛、睡前陪伴或训练小游戏。有结构的亲密行为能让{name}的情感连接感持续加深，是增进感情最有效的方式之一。']},
+    high:{name:'全时粘合剂',level:'高依恋',badge:'超黏人',desc:'{name}把你当做全宇宙的中心，你的每一次呼吸都有它的关注，每一次起身都有它的跟随，每一声叹气都牵动着它的心。爱从来不缺乏，在{name}这里，爱是每时每刻全力以赴的表达。对渴望高陪伴感的主人来说，{name}就是完美答案——它会让你感受到，被深深需要、被全心全意地爱，是一种多么温暖的体验。',traits:['极度依恋','情感丰富','随时陪伴','需要高关注度'],advice:['{name}需要学会「安全独处」。每天进行短暂的分离练习，从5分钟开始逐步延长，在{name}保持平静时给予奖励，帮助它建立独处时的安全感，减少分离焦虑对它情绪的伤害。','给{name}「工作感」——通过服从训练、嗅探游戏等需要专注的任务，帮助它将对你的依恋转化为成就感。当{name}找到属于自己的价值感，过度依赖的行为会自然减少许多。']},
+  },
+  W:{
+    low:{name:'钢铁神经型',level:'低应激',badge:'极度稳定',desc:'对{name}来说，世界是一个安全且友好的地方。雷声、陌生人、去医院——都只是生活的普通组成，{name}总能以平静的姿态应对一切。这类宠物带出门无比省心，是社交场合当之无愧的明星，因为{name}向所有人传递着同一个信号：这个世界没什么好怕的。这份天然的安全感，往往也会感染身边的主人，让你更加从容地面对生活中的变化。',traits:['情绪稳定','应激阈值高','适应力强','社交无压力'],advice:['虽然{name}看似什么都不怕，仍要留意细微的压力信号。「不反应」不总是放松，有时是习得性无助——日常中关注{name}的耳朵、尾巴和身体语言的微妙变化，及时识别它真正的情绪状态。','充分利用{name}出色的应激阈值——带它参与社交活动、宠物友好场合。这类宠物是天然的社交大使，也非常适合作为陪伴治疗犬培养，让{name}的稳定能量惠及更多人。']},
+    mid:{name:'感知平衡体',level:'均衡型',badge:'情绪稳健',desc:'{name}该警惕时警惕，该放松时放松，拥有健康清晰的情绪边界。它不会因风吹草动而崩溃，也不会对真实的危险麻木无感。这种健康的应激阈值，说明{name}对自己的环境建立了良好的安全感模型——它知道什么是真正需要警惕的，什么只是日常的背景噪音。与{name}在一起，你会感受到一种稳稳的踏实感。',traits:['边界清晰','情绪适度','健康应激','自我调节'],advice:['保持{name}生活节律的相对稳定。在必须发生变化（如搬家、新成员加入）前，提前进行渐进式适应，给{name}足够的过渡时间，而不是突然把它推入全新的环境。','在{name}出现中度应激反应时，不要急于安慰（这可能强化恐惧反应），而是保持冷静、给它空间，待其自行平复后再给予正向互动，帮助{name}建立自我调节的能力。']},
+    high:{name:'高频感应器',level:'高应激',badge:'高度敏感',desc:'{name}内心住着一个永远在线的警报系统，对环境变化极度敏感。一个细微的声音、一道陌生的光线、主人表情的一丝变化，都可能触动{name}内心深处的弦。这份敏感源于{name}对世界深深的在意——它是真正"全情投入"地活着的生命。理解并接纳{name}的高敏感特质，而不是试图"改造"它，是建立深度信任关系最重要的第一步。',traits:['高度敏感','需要稳定环境','情绪细腻','需要安全感建设'],advice:['为{name}建立一个「安全地带」——家中固定的角落，铺上它熟悉气味的毛毯，当外界刺激过强时可以自主撤退到那里。绝不在{name}躲避时强行接近，主动给它退路，才是真正的爱护。','系统脱敏训练是改善{name}高应激状态的关键：将触发恐惧的刺激从极低强度开始逐步呈现，同时结合高价值食物奖励，帮助{name}慢慢重建「刺激=好事」的新联结，过程需要耐心但回报丰厚。']},
+  },
+  S:{
+    low:{name:'专注单线程',level:'低感知',badge:'专注型',desc:'{name}的深度专注模式永远开启，一旦认准一件事，便心无旁骛地投入其中。它不会被环境中的「噪音」分散注意力——做一件事就做到底，是{name}的行事哲学。这不是"迟钝"，而是高度的目标专注性，说明{name}有着令人敬佩的定力。在这个处处充斥着注意力诱惑的时代，{name}的这份专注力，是一种宝贵而稀缺的能力。',traits:['深度专注','不易分心','目标导向','感知有选择性'],advice:['通过嗅闻游戏（在家里藏零食、使用嗅闻垫）来激活{name}的本能探索欲——即使感知力不那么旺盛的宠物也会乐在其中，是投入最小、收益最高的智力刺激方式，非常适合{name}的特质。','训练{name}时保持指令的高度一致性。这类宠物依赖固定模式，清晰、可预测的指令和奖励时机能让{name}的表现大幅提升，而混乱或不一致的信号只会让它困惑。']},
+    mid:{name:'均衡感知者',level:'均衡型',badge:'感知均衡',desc:'{name}聪明但不过分，好奇但不乱来——对世界保持着一种健康的适度兴趣。学习能力不错，不会因过度感知而焦虑，是最易于训练与引导的感知类型。与{name}相处，你会发现它有一种很特别的品质：永远对新事物保持开放，但不会轻易被它们带跑。这份稳健的好奇心，让{name}成为一个真正乐于学习、乐于成长的绝佳伴侣。',traits:['均衡好奇心','学习能力中等偏上','感知适度','易于引导'],advice:['用「升级版」训练保持{name}的学习热情——在它掌握一个指令后，增加情境复杂度（换地点、加干扰源）而非立刻教新指令，这样能巩固成果并保持挑战感，让{name}始终觉得学习是一件有趣的事。','尝试气味追踪或藏宝游戏，这类融合嗅觉与空间认知的活动既适合{name}的感知水平，又不会因过度刺激而引发焦虑，是寓教于乐的最佳选择。']},
+    high:{name:'超感知天才',level:'高感知',badge:'高智能',desc:'{name}可能拥有比大多数同类都更灵敏的感知系统，它注意到的细节往往令你叹为观止，学习新技能的速度更是惊人。{name}生活在一个更丰富、更细腻的感知世界里——它的大脑随时在高速运转，处理着来自四面八方的信息。这份卓越的智力潜能是宝贵的礼物，请给予{name}足够的智力刺激，否则这份聪明可能会以出人意料的方式「用错地方」。',traits:['超强感知力','学习能力卓越','好奇心旺盛','需要智力挑战'],advice:['{name}最怕无聊。除日常训练外，每周安排2-3次专门的智力挑战：复杂的益智玩具、嗅探训练、学习新的互动指令或多步骤动作技能链。给{name}的大脑足够的养分，它会以令人惊喜的表现来回报你。','注意观察{name}是否出现过度感知导致的疲惫信号（训练后嗜睡、易激惹）。聪明不代表需要无限刺激，充分的安静休息时间对{name}的神经系统同样至关重要。']},
+  },
+  '5':{
+    low:{name:'自由奔放体',level:'低自控',badge:'冲动型',desc:'活在当下是{name}的最高哲学，冲动是它的语言，即时满足是它的追求。当欲望来临，{name}不太会迂回，更倾向于直接扑上去、立刻行动、先拿到再说。它不是「不懂规矩」，而是对规则有着属于自己的独特理解——那些规则，总得先经历一番内心挣扎才能遵守。训练{name}需要更多的耐心与智慧，但看着它从冲动宝贝一步步成长，也是养宠生活中最独特的乐趣之一。',traits:['冲动行事','规则意识弱','活在当下','需要持续训练'],advice:['用「先做事，后有乐趣」的结构帮助{name}建立规则意识：散步前先完成简短等待，进门前先停止跳跃，每次执行都给予热情奖励。一致性执行比偶尔严格更有效，{name}需要的是清晰可预期的规则。','把{name}的冲动行为转化为可控的替代行为——比如「见到松鼠暴冲」可以训练成「看向主人」。给它一个合适的出口而非一味压制，这样{name}的进步会快得多，你们的关系也会更融洽。']},
+    mid:{name:'灵活规则派',level:'均衡型',badge:'规则弹性',desc:'{name}有原则，但也懂得变通——大多数情况下能控制自己，偶尔也会「破例」。这是非常健康的自控力水平，{name}既不是过度压抑自我欲望的紧绷型，也不是毫无边界的混乱型，而是在规则与自由之间找到了属于自己的平衡点。适度的训练即可帮助{name}将这种天然的弹性转化为真正的规则智慧。',traits:['规则意识适中','有弹性','可训练性好','情绪稳定'],advice:['定期「更新」{name}对规则的记忆——每隔几周重新练习已学的规则，尤其是在换环境或经历兴奋事件后。规则复习能有效防止{name}的执行力滑坡，保持良好状态。','在例行训练时保持严格，在休闲时给予{name}更多自由。这种区分有助于它理解「情境」与「规则」之间的关系，培养{name}的高情境智商，让它更懂得何时该收何时该放。']},
+    high:{name:'纪律典范',level:'高自控',badge:'极度自律',desc:'古代名将的灵魂或许住在{name}体内。等待、停下、不许碰——每个指令都能精准执行，{name}对规则有着发自内心的尊重与认可。这类宠物是训练赛与表演秀的天才选手，也是日常生活中最省心的伴侣。但在这份令人赞叹的纪律背后，请不要忘记：{name}同样渴望放松、渴望自由、渴望偶尔不需要表现完美的轻松时刻。',traits:['极强自控力','规则执行力强','可训练性极高','情绪极稳定'],advice:['{name}也需要「放风时间」。每周安排1-2次完全自由探索的时段（如纯嗅闻散步），让{name}不用等待指令，完全跟着自己的节奏行动，感受不被规则约束的轻松与快乐。','考虑带{name}参加正式的服从训练课程或犬类运动项目（如飞盘赛、敏捷赛）。它超强的自控力在有结构的竞技环境中会得到最大的满足感和成就感，那是对{name}最好的礼物。']},
+  },
+};
+
+// ── STATE ──
+let state={
+  token:null,orderId:null,expiryMs:null,
+  petInfo:{},gender:'',
+  answers:Array(5).fill(null).map(()=>Array(10).fill(null)),
+  currentDim:0,
+};
+
+// ── INIT ──
+window.onload=function(){
+  const params=new URLSearchParams(location.search);
+  const token=params.get('t');
+  if(!token){showInvalid('no_token','链接无效','此链接不包含有效的授权令牌。\n请确认链接完整后重试。');return;}
+  const result=validateToken(token);
+  if(!result.valid){
+    if(result.reason==='expired')showInvalid('expired','链接已过期','此 PAWS-5 测试链接的 24 小时有效期已过。\n请联系原购买渠道重新获取有效链接。');
+    else showInvalid('invalid','链接无效','此链接的授权令牌验证失败。\n请确认链接完整，或联系原购买渠道重新获取。');
+    return;
+  }
+  state.token=token;state.orderId=result.orderId;state.expiryMs=result.expiryMs;
+  showScreen('intro');
+  startCountdown();
+  setupIntakeListeners();
+};
+
+function showInvalid(code,title,desc){
+  document.getElementById('invalid-title').textContent=title;
+  document.getElementById('invalid-desc').textContent=desc;
+  document.querySelector('#screen-invalid .invalid-code').textContent=`ERROR: TOKEN_${code.toUpperCase()}`;
+  document.querySelector('#screen-invalid .invalid-icon').textContent=code==='expired'?'⏱️':'🔒';
+  showScreen('invalid');
+}
+function showScreen(name){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── MODAL ──
+function openNoticeModal(){
+  document.getElementById('modal-notice').classList.add('open');
+  document.body.style.overflow='hidden';
+}
+function closeModalAndProceed(){
+  document.getElementById('modal-notice').classList.remove('open');
+  document.body.style.overflow='';
+  showScreen('intake');
+}
+// 点遮罩关闭
+document.getElementById('modal-notice').addEventListener('click',function(e){
+  if(e.target===this){document.getElementById('modal-notice').classList.remove('open');document.body.style.overflow='';}
+});
+
+// ── COUNTDOWN ──
+function startCountdown(){
+  function update(){
+    const rem=state.expiryMs-Date.now();
+    if(rem<=0){document.querySelectorAll('[id^=countdown-]').forEach(el=>el.textContent='已过期');return;}
+    const h=Math.floor(rem/3600000),m=Math.floor((rem%3600000)/60000),s=Math.floor((rem%60000)/1000);
+    const str=`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+    document.querySelectorAll('[id^=countdown-]').forEach(el=>el.textContent=str);
+  }
+  update();setInterval(update,1000);
+}
+
+// ── AGE PICKER ──
+let pickerYears=0,pickerMonths=0;
+function openAgePicker(){
+  const overlay=document.getElementById('modal-age');
+  overlay.classList.add('open');
+  document.body.style.overflow='hidden';
+  const ITEM_H=44,PAD=1;
+  function buildCol(el,max,cur){
+    let html='<div class="age-picker-item pad" style="scroll-snap-align:center;"></div>';
+    for(let v=0;v<=max;v++)html+=`<div class="age-picker-item" style="scroll-snap-align:center;">${v}</div>`;
+    html+='<div class="age-picker-item pad" style="scroll-snap-align:center;"></div>';
+    el.innerHTML=html;
+    setTimeout(()=>{el.scrollTop=cur*ITEM_H;},10);
+  }
+  buildCol(document.getElementById('picker-years'),20,pickerYears);
+  buildCol(document.getElementById('picker-months'),12,pickerMonths);
+}
+function confirmAge(){
+  const ITEM_H=44;
+  pickerYears=Math.max(0,Math.min(20,Math.round(document.getElementById('picker-years').scrollTop/ITEM_H)));
+  pickerMonths=Math.max(0,Math.min(12,Math.round(document.getElementById('picker-months').scrollTop/ITEM_H)));
+  const parts=[];
+  if(pickerYears>0)parts.push(pickerYears+'岁');
+  if(pickerMonths>0)parts.push(pickerMonths+'个月');
+  const ageStr=parts.length?parts.join(''):'0个月';
+  const disp=document.getElementById('age-display');
+  disp.textContent=ageStr;disp.style.color='var(--text)';
+  state.petAge=ageStr;
+  document.getElementById('modal-age').classList.remove('open');
+  document.body.style.overflow='';
+  checkIntakeReady();
+}
+document.getElementById('modal-age').addEventListener('click',function(e){
+  if(e.target===this){this.classList.remove('open');document.body.style.overflow='';}
+});
+
+// ── INTAKE ──
+function setupIntakeListeners(){
+  ['pet-name','pet-breed'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el)el.addEventListener('input',checkIntakeReady);
+  });
+}
+function selectGender(btn){
+  document.querySelectorAll('.gender-btn').forEach(b=>b.classList.remove('selected'));
+  btn.classList.add('selected');state.gender=btn.dataset.val;checkIntakeReady();
+}
+function checkIntakeReady(){
+  const name=document.getElementById('pet-name').value.trim();
+  const breed=document.getElementById('pet-breed').value.trim();
+  document.getElementById('btn-start').disabled=!(name&&breed&&state.gender);
+}
+function startSurvey(){
+  state.petInfo={
+    name:document.getElementById('pet-name').value.trim(),
+    breed:document.getElementById('pet-breed').value.trim(),
+    gender:state.gender,
+    age:state.petAge||'',
+  };
+  state.currentDim=0;
+  renderDimDots();renderSurveyDim(0);showScreen('survey');
+}
+
+// ── SURVEY ──
+function getProgressHeight(){
+  const el=document.getElementById('progress-wrap');
+  return el?el.offsetHeight:72;
+}
+function renderDimDots(){
+  document.getElementById('dim-dots').innerHTML=DIMS.map((d,i)=>
+    `<div class="dim-dot" style="background:${i<state.currentDim?d.color:i===state.currentDim?d.color+'88':''}"></div>`
+  ).join('');
+}
+function renderSurveyDim(di){
+  const dim=DIMS[di];
+  document.getElementById('survey-dim-title').textContent=`${dim.key} · ${dim.nameCN}`;
+  document.getElementById('survey-dim-subtitle').textContent=dim.name.toUpperCase()+' · '+dim.desc;
+  const answered=state.answers[di].filter(a=>a!==null).length;
+  document.getElementById('progress-label-left').textContent=`第 ${di+1} / 5 维度`;
+  document.getElementById('progress-label-right').textContent=`${answered} / 10 题已完成`;
+  document.getElementById('progress-fill').style.width=`${(answered/10)*100}%`;
+  document.getElementById('progress-fill').style.background=`linear-gradient(90deg,${dim.color},${dim.color}99)`;
+  renderDimDots();
+  document.getElementById('survey-content').innerHTML=`
+    <div class="dim-header" style="background:${dim.color}12;border-color:${dim.color}30">
+      <div class="dim-icon">${dim.icon}</div>
+      <div>
+        <div class="dim-key">DIMENSION ${di+1} / 5 · PAWS-5™</div>
+        <div class="dim-name-cn" style="color:${dim.color}">${dim.nameCN}</div>
+        <div class="dim-name-en">${dim.name}</div>
+      </div>
+    </div>
+    ${dim.questions.map((q,qi)=>renderQuestion(di,qi,q,dim.color)).join('')}
+  `;
+  updateNavButtons(di);
+}
+function renderQuestion(di,qi,q,color){
+  const sel=state.answers[di][qi];
+  return `<div class="question-card" id="qcard-${di}-${qi}">
+    <div class="q-number">Q${String(qi+1).padStart(2,'0')} · ${DIMS[di].key} 维度</div>
+    <div class="q-text">${q.t}</div>
+    <div class="q-options">
+      ${q.s.map((label,si)=>{
+        const val=si+1,isSel=sel===val;
+        return `<div class="q-option${isSel?' selected':''}" style="${isSel?`color:${color};border-color:${color}`:''}" onclick="selectAnswer(${di},${qi},${val},this,'${color}')">
+          <div class="q-radio" style="${isSel?`border-color:${color}`:''}"></div>
+          <div class="q-scale-num">${val}</div>
+          <div class="q-label">${label}</div>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+}
+function selectAnswer(di,qi,val,el,color){
+  state.answers[di][qi]=val;
+  const card=document.getElementById(`qcard-${di}-${qi}`);
+  card.querySelectorAll('.q-option').forEach(o=>{o.classList.remove('selected');o.style.color='';o.style.borderColor='';o.querySelector('.q-radio').style.borderColor='';});
+  el.classList.add('selected');el.style.color=color;el.style.borderColor=color;el.querySelector('.q-radio').style.borderColor=color;
+  const answered=state.answers[di].filter(a=>a!==null).length;
+  document.getElementById('progress-label-right').textContent=`${answered} / 10 题已完成`;
+  document.getElementById('progress-fill').style.width=`${(answered/10)*100}%`;
+  updateNavButtons(di);
+  // 滚动到下一道未答题，留出顶部粘性栏高度 + 额外 16px 间距
+  if(answered<10){
+    for(let i=0;i<10;i++){
+      if(state.answers[di][i]===null){
+        const nextCard=document.getElementById(`qcard-${di}-${i}`);
+        if(nextCard){
+          setTimeout(()=>{
+            const stickyH=getProgressHeight()+16;
+            const top=nextCard.getBoundingClientRect().top+window.scrollY-stickyH;
+            window.scrollTo({top,behavior:'smooth'});
+          },180);
+        }
+        break;
+      }
+    }
+  }
+}
+function updateNavButtons(di){
+  const done=state.answers[di].filter(a=>a!==null).length===10;
+  document.getElementById('btn-back').style.display=di===0?'none':'';
+  document.getElementById('btn-next').disabled=!done;
+  document.getElementById('btn-next').textContent=di===DIMS.length-1?'查看报告 →':'下一维度 →';
+}
+function navigateDim(dir){
+  const next=state.currentDim+dir;
+  if(next<0){showScreen('intake');return;}
+  if(next>=DIMS.length){generateResults();return;}
+  state.currentDim=next;renderSurveyDim(next);
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ── TITLE / ARCHETYPE ──
+function getTitle(scores){
+  const P=scores[0],A=scores[1],W=scores[2],S=scores[3],C=scores[4];
+  const list=[
+    {name:'阳光乐天派',sub:'活力满满的社交小太阳',c:P>40&&A>40&&W<25},
+    {name:'全职社交官',sub:'走到哪儿都是人群焦点',c:P>45&&S>35},
+    {name:'情感粘合剂',sub:'爱意浓烈的毛茸茸天使',c:A>45&&C<35&&C>20},
+    {name:'无畏探险家',sub:'天生的冒险主义者',c:P>40&&W<20&&S>35},
+    {name:'治愈系天使',sub:'让人心软的情感大师',c:A>45&&S>45},
+    {name:'精致利己主义',sub:'极有品味的独立宠儿',c:S>40&&A<25&&C>35},
+    {name:'高敏守望者',sub:'洞察一切的感知天才',c:W>40&&S>45},
+    {name:'孤独的思想家',sub:'沉浸在内心世界的哲学家',c:S>45&&P<25},
+    {name:'脆皮小甜心',sub:'细腻敏感的情感宝宝',c:A>40&&W>40},
+    {name:'避世隐修者',sub:'与世无争的云端生物',c:W>45&&P<20},
+    {name:'冷面执政官',sub:'不苟言笑的规则守护者',c:C>45&&A<25},
+    {name:'战术大师',sub:'精于计算的策略天才',c:S>45&&C>40},
+    {name:'模范好学生',sub:'乖巧懂事的学习达人',c:C>40&&A>40},
+    {name:'稳健派长辈',sub:'沉着冷静的家庭定海神针',c:C>40&&W<25},
+    {name:'全能型领袖',sub:'样样精通的均衡精英',c:P>35&&C>35&&S>35},
+    {name:'拆迁办主任',sub:'破坏力堪称灾难级别',c:C<20&&P>45},
+    {name:'纯真乐子人',sub:'活在当下的快乐哲学家',c:P>40&&C<30&&S<25},
+    {name:'流浪灵魂',sub:'自由不羁的精神游侠',c:C<20&&S>40},
+    {name:'反骨艺术家',sub:'规则的终结者与艺术的起点',c:C<25&&S>45},
+    {name:'混沌之王',sub:'无法预测的传奇存在',c:P>45&&W>35&&C<20},
+  ];
+  for(const t of list){if(t.c)return{name:t.name,sub:t.sub};}
+  return{name:'平和的陪伴者',sub:'温柔均衡的生活艺术家'};
+}
+
+// ── RESULTS ──
+function calcScore(di){
+  let t=0;
+  DIMS[di].questions.forEach((q,qi)=>{const r=state.answers[di][qi]||3;t+=q.r?(6-r):r;});
+  return t;
+}
+function getArchetype(key,score){
+  const level=score<=22?'low':score<=37?'mid':'high';
+  return{level,...ARCHETYPES[key][level]};
+}
+function n(str,name){return str.replace(/\{name\}/g,name);}
+function generateResults(){
+  showScreen('results');
+  const scores=DIMS.map((_,i)=>calcScore(i));
+  const archs=DIMS.map((d,i)=>getArchetype(d.key,scores[i]));
+  const pet=state.petInfo;
+  const title=getTitle(scores);
+  window._reportData={scores,archs,pet,title};
+  document.getElementById('results-content').innerHTML=`
+    <div class="result-hero">
+      <div class="result-tag">PAWS-5™ · 性格基准报告</div>
+      <div class="result-name">${pet.name}</div>
+      <div class="result-breed">${pet.breed} · ${pet.gender}${pet.age?' · '+pet.age:''}</div>
+    </div>
+    <div class="chart-wrap">
+      <div class="chart-title">PAWS-5™ 五维雷达图 · BEHAVIORAL RADAR</div>
+      <canvas id="radarChart"></canvas>
+    </div>
+    <div class="title-card">
+      <div class="title-label">PAWS-5™ 性格称号</div>
+      <div class="title-crown">👑</div>
+      <div class="title-name">${title.name}</div>
+      <div class="title-sub">${pet.name} · ${title.sub}</div>
+    </div>
+    ${DIMS.map((d,i)=>{
+      const arch=archs[i];
+      return `<div class="dim-score-card">
+        <div class="dim-score-top">
+          <div class="dim-score-left">
+            <div class="dim-score-icon">${d.icon}</div>
+            <div>
+              <div class="dim-score-label" style="color:${d.color}">${d.nameCN}</div>
+              <div class="dim-score-sub">${d.key} · ${d.name}</div>
+            </div>
+          </div>
+          <div class="dim-score-right">
+            <div class="dim-score-num" style="color:${d.color}">${scores[i]}<span style="font-size:13px;opacity:.4;font-weight:400">/50</span></div>
+            <div class="dim-score-badge" style="background:${d.color}20;color:${d.color};border:1px solid ${d.color}40">${arch.badge}</div>
+          </div>
+        </div>
+        <div class="dim-score-track"><div class="dim-score-fill" id="fill-${i}" style="width:0%;background:linear-gradient(90deg,${d.color}cc,${d.color})"></div></div>
+        <div class="dim-main-desc">${n(arch.desc,pet.name)}</div>
+        <div class="dim-advice-box" style="background:${d.color}0d;border:1px solid ${d.color}25">
+          <div class="dim-advice-title" style="color:${d.color}">给主人的建议</div>
+          <ul class="dim-advice-list" style="color:rgba(232,232,244,.75)">
+            ${arch.advice.map(a=>`<li><span class="dim-advice-bullet">•</span><span>${n(a,pet.name)}</span></li>`).join('')}
+          </ul>
+        </div>
+        <div class="dim-traits">${arch.traits.map(t=>`<div class="dim-trait">${t}</div>`).join('')}</div>
+      </div>`;
+    }).join('')}
+    <div class="report-box">
+      <div class="report-box-title">📊 综合性格速览</div>
+      <div class="report-text">${buildSummary(pet,scores,archs)}</div>
+    </div>
+  `;
+  setTimeout(()=>{DIMS.forEach((_,i)=>{document.getElementById(`fill-${i}`).style.width=`${((scores[i]-10)/40)*100}%`;});},100);
+  setTimeout(()=>drawRadar(scores),200);
+}
+function buildSummary(pet,scores,archs){
+  const name=pet.name;
+  const high=DIMS.filter((_,i)=>archs[i].level==='high').map(d=>d.nameCN);
+  const low=DIMS.filter((_,i)=>archs[i].level==='low').map(d=>d.nameCN);
+  let overall='';
+  if(high.length&&low.length)overall=`在<strong>${high.join('、')}</strong>方面特质突出，在<strong>${low.join('、')}</strong>方面相对克制`;
+  else if(high.length)overall=`在<strong>${high.join('、')}</strong>方面特质极为突出`;
+  else if(low.length)overall=`各维度偏向克制，在<strong>${low.join('、')}</strong>方面尤其明显`;
+  else overall='各维度均衡发展，是一只性格全面的宠物';
+  return `<strong>${name}</strong> 的 PAWS-5™ 性格基准测评已完成。<br><br>${DIMS.map((d,i)=>`${d.icon} <strong>${d.nameCN}（${d.key}）</strong>：${scores[i]}分 · 「${archs[i].name}」`).join('<br>')}<br><br>综合来看，${name}${overall}。这份报告可作为日常养护、行为训练与互动方式优化的参考依据。`;
+}
+function drawRadar(scores){
+  const ctx=document.getElementById('radarChart');
+  if(!ctx)return;
+  new Chart(ctx,{type:'radar',data:{
+    labels:DIMS.map(d=>d.key+'\n'+d.nameCN),
+    datasets:[{data:scores.map(s=>Math.round(((s-10)/40)*100)),backgroundColor:'rgba(0,212,170,.15)',borderColor:'rgba(0,212,170,.8)',borderWidth:2,pointBackgroundColor:DIMS.map(d=>d.color),pointBorderColor:'#fff',pointRadius:5,pointHoverRadius:7}]
+  },options:{responsive:true,scales:{r:{min:0,max:100,grid:{color:'rgba(255,255,255,.06)'},angleLines:{color:'rgba(255,255,255,.08)'},ticks:{display:false},pointLabels:{color:'#8888b0',font:{size:11}}}},plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${ctx.raw}分（${scores[ctx.dataIndex]}/50）`}}}}});
+}
+function copyReport(){
+  if(!window._reportData)return;
+  const{scores,archs,pet,title}=window._reportData;
+  const text=['━━ PAWS-5™ 宠物行为基准报告 ━━','',
+    `🐾 宝贝：${pet.name}  品种：${pet.breed}`,`性别：${pet.gender}${pet.age?'  年龄：'+pet.age:''}`,
+    ``,`👑 性格称号：${title.name}  ·  ${title.sub}`,'',
+    '📊 五维得分：',...DIMS.map((d,i)=>`  ${d.icon} ${d.nameCN}（${d.key}）：${scores[i]}/50  →  ${archs[i].name}（${archs[i].badge}）`),'',
+    '📝 给主人的建议：',...DIMS.flatMap((d,i)=>[`【${d.nameCN}】`,`• ${archs[i].advice[0].replace(/\{name\}/g,pet.name)}`,`• ${archs[i].advice[1].replace(/\{name\}/g,pet.name)}`,'']),'Generated by PAWS-5™ · 宠物行为基准实验室',
+  ].join('\n');
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn=document.querySelector('.btn-copy');btn.textContent='✅ 已复制到剪贴板';
+    setTimeout(()=>{btn.innerHTML='📋 复制报告文字';},2000);
+  }).catch(()=>alert('复制失败，请手动截图保存。'));
+}
+</script>
+</body>
+</html>
